@@ -9,6 +9,7 @@
 #include "sequenceContainer.h"
 #include "computePijComponent.h"
 
+class seqContainerTreeMap;
 
 class computeUpAlg {
 public: 
@@ -17,6 +18,14 @@ public:
 					   const int pos,
 					   const computePijHom& pi,
 					   suffStatGlobalHomPos& ssc);
+
+	// same as above, with the leaf-to-sequence map built once by the caller
+	void fillComputeUp(const tree& et,
+					   const sequenceContainer& sc,
+					   const int pos,
+					   const computePijHom& pi,
+					   suffStatGlobalHomPos& ssc,
+					   const seqContainerTreeMap& sctm);
 
 	void fillComputeUp(const tree& et,
 					 const sequenceContainer & sc,

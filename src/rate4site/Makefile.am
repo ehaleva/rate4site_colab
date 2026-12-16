@@ -5,7 +5,7 @@ PROGS=rate4site rate4site_doublerep
 
 bin_PROGRAMS=$(PROGS)
 
-AM_CXXFLAGS = -I$(top_srcdir)/src/phylogeny/ 
+AM_CXXFLAGS = -fopenmp -I$(top_srcdir)/src/phylogeny/ 
 
 rate4site_doublerep_CPPFLAGS = -DDOUBLEREP  
 

@@ -30,6 +30,8 @@ class suffStatSpecHomPos{ // this is for a specific node.
 		}
 		bool isEmpty (){return (_V.empty());};
 		int size() const {return _V.size();}
+		doubleRep* data() {return &_V[0];}
+		const doubleRep* data() const {return &_V[0];}
 
 	private:
 		vector<doubleRep> _V;//size = letter
@@ -128,6 +130,8 @@ class suffStatGlobalHomPos{ // this is for all nodes
 		}
 		bool isEmpty (){return (_V.empty());};
 		int size() const {return _V.size();}
+		doubleRep* data(const int nodeId) {return _V[nodeId].data();}
+		const doubleRep* data(const int nodeId) const {return _V[nodeId].data();}
 	private:
 		vector<suffStatSpecHomPos> _V;//size = number of nodes.
 };

@@ -89,6 +89,20 @@ void computeEB_EXP_siteSpecificRate(int pos,
 									VVdouble* LpostPerCat=NULL,
 									unObservableData* unObservableData_p=NULL);
 
+// the posterior part of the above, given the likelihood of the position under each rate category
+void computeEB_EXP_posteriorOfPos(int pos,
+									const sequenceContainer& sc,
+									const stochasticProcess& sp,
+									const VdoubleRep& LofPosPerCat,
+									const string* catLog,
+									MDOUBLE& bestRate,
+									MDOUBLE & stdRate,
+									MDOUBLE & lowerConf,
+									MDOUBLE & upperConf,
+									const MDOUBLE alphaConf,
+									VVdouble* LpostPerCat=NULL,
+									unObservableData* unObservableData_p=NULL);
+
 // 1 stochastic process, 1 tree, all positions
 void computeEB_EXP_siteSpecificRate(Vdouble & ratesV,
 									Vdouble & stdV,

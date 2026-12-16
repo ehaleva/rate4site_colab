@@ -26,7 +26,7 @@ public:
 	public:
 	  explicit TreeNode(const int id) :_sons(0),_father(NULL),_id(id),_name( (string)"" ),_dis2father(TREE_NULL),_comment((string)"") {}
 		const int id() const {return _id;}
-		const string name() const {return _name;}
+		const string& name() const {return _name;}
 		const MDOUBLE dis2father() const {return _dis2father;}
 		MDOUBLE getDistance2ROOT();
 		MDOUBLE getMinimalDistance2OTU();

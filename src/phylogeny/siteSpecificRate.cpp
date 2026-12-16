@@ -21,8 +21,16 @@ MDOUBLE computeML_siteSpecificRate(Vdouble & ratesV,
 	likelihoodsV.resize(sc.seqLen());
 	MDOUBLE Lsum = 0.0;
 
-	for (int pos=0; pos < sc.seqLen(); ++pos) {
+	const int seqLen = sc.seqLen();
+	vector<string> posLog(seqLen);
+#pragma omp parallel for schedule(dynamic)
+	for (int pos=0; pos < seqLen; ++pos) {
+		threadLogBuffer logBuf;
 		computeML_siteSpecificRate(pos,sc,sp,et,ratesV[pos],likelihoodsV[pos],maxRate,tol);
+		posLog[pos] = logBuf.str();
+	}
+	for (int pos=0; pos < seqLen; ++pos) {
+		if (!posLog[pos].empty()) myLog::LogFile()<<posLog[pos];
 		assert(likelihoodsV[pos]>0.0);
 		Lsum += log(likelihoodsV[pos]);
 		LOG(6,<<" rate of pos: "<<pos<<" = "<<ratesV[pos]<<endl);
@@ -155,8 +163,16 @@ void computeEB_EXP_siteSpecificRate(Vdouble & ratesV,
 
 	computePijGam cpg;
 	cpg.fillPij(et,sp);
+	const seqContainerTreeMap sctm(sc,et);
+	const int numOfCat = sp.categories();
+	VVdoubleRep LperCat;
+	vector<string> catPosLog;
+	likelihoodComputation::fillLofPosPerCat(et,sc,cpg,sp,sctm,LperCat,catPosLog);
+
+	VdoubleRep LofPosPerCat(numOfCat);
 	for (int pos=0; pos < sc.seqLen(); ++pos) {
-		computeEB_EXP_siteSpecificRate(pos,sc,sp,cpg, et,ratesV[pos],stdV[pos],lowerBoundV[pos],upperBoundV[pos],alphaConf,LpostPerCat,unObservableData_p);
+		for (int cat=0; cat < numOfCat; ++cat) LofPosPerCat[cat] = LperCat[cat][pos];
+		computeEB_EXP_posteriorOfPos(pos,sc,sp,LofPosPerCat,&catPosLog[pos*numOfCat],ratesV[pos],stdV[pos],lowerBoundV[pos],upperBoundV[pos],alphaConf,LpostPerCat,unObservableData_p);
 		LOG(6,<<" rate of pos: "<<pos<<" = "<<ratesV[pos]<<endl);
 	}
 	LOG(6,<<" number of sites: "<<sc.seqLen()<<endl);
@@ -179,13 +195,41 @@ void computeEB_EXP_siteSpecificRate(int pos,
 								 VVdouble* LpostPerCat,		//2 fill (*LpostPerCat)[cat][pos]
 								 unObservableData* unObservableData_p)
 {
+	const seqContainerTreeMap sctm(sc,et);
+	VdoubleRep LofPosPerCat(sp.categories());
+	vector<string> catLog(sp.categories());
+	for (int cat=0; cat < sp.categories(); ++cat) {
+		threadLogBuffer logBuf;
+		LofPosPerCat[cat] = likelihoodComputation::getLofPos(pos,et,sc,cpg[cat],sp,sctm);
+		catLog[cat] = logBuf.str();
+	}
+	computeEB_EXP_posteriorOfPos(pos,sc,sp,LofPosPerCat,&catLog[0],bestRate,stdRate,lowerConf,upperConf,alphaConf,LpostPerCat,unObservableData_p);
+}
+
+/********************************************************************************************
+EB_EXP - per Pos, given the likelihood of the position under each rate category (1.1.1)
+*********************************************************************************************/
+void computeEB_EXP_posteriorOfPos(int pos,
+								 const sequenceContainer& sc,
+								 const stochasticProcess& sp,
+								 const VdoubleRep& LofPosPerCat,
+								 const string* catLog, // LOG output produced while computing LofPosPerCat[cat]
+								 MDOUBLE& bestRate,
+								 MDOUBLE & stdRate,
+								 MDOUBLE & lowerConf,
+								 MDOUBLE & upperConf,
+								 const MDOUBLE alphaConf,
+								 VVdouble* LpostPerCat,
+								 unObservableData* unObservableData_p)
+{
 	// here we compute P(r | data)
 	VdoubleRep pGivenR(sp.categories(),0.0);
 	doubleRep sum=0;
 	doubleRep LofPos_givenRateCat;
 	LOG(8,<<pos+1<<"\t"); //DEBUG
 	for (int cat=0; cat < sp.categories(); ++cat) {
-		LofPos_givenRateCat = likelihoodComputation::getLofPos(pos,et,sc,cpg[cat],sp);
+		if (!catLog[cat].empty()) myLog::LogFile()<<catLog[cat];
+		LofPos_givenRateCat = LofPosPerCat[cat];
 
 // ver1 - fix likelihoodForEachCat by LforMissingDataPerCat
 		//if(unObservableData_p){

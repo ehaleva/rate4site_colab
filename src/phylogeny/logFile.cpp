@@ -5,6 +5,7 @@
 
 int myLog::_loglvl = 3;
 ostream *myLog::_out= NULL;
+thread_local ostream *myLog::_threadOut= NULL;
 bool myLog::_firstTime = true;
 
 void myLog::setLog(const string logfilename, const int loglvl) {

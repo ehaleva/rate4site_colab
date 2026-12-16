@@ -29,16 +29,21 @@ MDOUBLE likelihoodComputation::getTreeLikelihoodAllPosAlphTheSame(const tree& et
 		logLforMissingData = unObservableData_p->getlogLforMissingData();
 		LforMissingData = exp(logLforMissingData);
 	}	
+	const seqContainerTreeMap sctm(sc,et);
+	const int numOfCat = sp.categories();
+	VVdoubleRep LperCat;
+	vector<string> catPosLog;
+	fillLofPosPerCat(et,sc,pi,sp,sctm,LperCat,catPosLog);
+
+	// combined in the same order as getLofPos(pos,et,sc,pi,sp), so the result does not depend on the number of threads
 	MDOUBLE res =0;
-	doubleRep LofPos;
-	int k;
-	for (k=0; k < sc.seqLen(); ++k) {
-		LofPos = likelihoodComputation::getLofPos(k,//pos,
-			et,		//const tree& 
-			sc,		// sequenceContainer& sc,
-			pi,		//const computePijGam& ,
-			sp,
-			NULL);
+	for (int k=0; k < sc.seqLen(); ++k) {
+		doubleRep LofPos=0;
+		for (int cat=0; cat < numOfCat; ++cat) {
+			const string& catLog = catPosLog[k*numOfCat+cat];
+			if (!catLog.empty()) myLog::LogFile()<<catLog;
+			LofPos += LperCat[cat][k]*sp.ratesProb(cat);
+		}
 		if(unObservableData_p){		// conditioning on observability for all rateCat.
 			LofPos = LofPos / (1- LforMissingData);
 		}
@@ -48,6 +53,30 @@ MDOUBLE likelihoodComputation::getTreeLikelihoodAllPosAlphTheSame(const tree& et
 	//	res = res - sc.seqLen()*log(1- exp(unObservableData_p->getlogLforMissingData()));
 	//}
 	return res;
+}
+
+void likelihoodComputation::fillLofPosPerCat(const tree& et,
+											 const sequenceContainer& sc,
+											 const computePijGam& pi,
+											 const stochasticProcess& sp,
+											 const seqContainerTreeMap& sctm,
+											 VVdoubleRep& LperCat,
+											 vector<string>& catPosLog)
+{
+	const int numOfCat = sp.categories();
+	const int seqLen = sc.seqLen();
+	LperCat.assign(numOfCat,VdoubleRep(seqLen));
+	catPosLog.assign(numOfCat*seqLen,string());
+	// Category-major order: the Pij of one category (~1MB for 150 taxa) is reused over a chunk
+	// of positions while it is in cache, instead of cycling through all categories per position.
+#pragma omp parallel for schedule(dynamic,16) collapse(2)
+	for (int cat=0; cat < numOfCat; ++cat) {
+		for (int pos=0; pos < seqLen; ++pos) {
+			threadLogBuffer logBuf;
+			LperCat[cat][pos] = getLofPos(pos,et,sc,pi[cat],sp,sctm);
+			catPosLog[pos*numOfCat+cat] = logBuf.str();
+		}
+	}
 }
 
 /********************************************************************************************
@@ -60,6 +89,18 @@ doubleRep likelihoodComputation::getLofPos(const int pos,
 										   const stochasticProcess& sp,
 										   unObservableData *unObservableData_p)
 {
+	const seqContainerTreeMap sctm(sc,et);
+	return getLofPos(pos,et,sc,pi,sp,sctm,unObservableData_p);
+}
+
+doubleRep likelihoodComputation::getLofPos(const int pos,
+										   const tree& et,
+										   const sequenceContainer& sc,
+										   const computePijGam& pi,
+										   const stochasticProcess& sp,
+										   const seqContainerTreeMap& sctm,
+										   unObservableData *unObservableData_p)
+{
 	//	with the pi already computed.
 	doubleRep tmp=0;
 	int numOfCat = sp.categories();
@@ -67,7 +108,7 @@ doubleRep likelihoodComputation::getLofPos(const int pos,
 	tmpPerCat.resize(numOfCat);	
 
 	for (int i=0; i < sp.categories();++i) {
-		tmpPerCat[i] = getLofPos(pos,et,sc,pi[i],sp);
+		tmpPerCat[i] = getLofPos(pos,et,sc,pi[i],sp,sctm);
 // ver1 - fix likelihoodForEachCat by LforMissingDataPerCat - Wrong version... 
 		//if(pLforMissingDataPerCat){
 		//	tmpPerCat[i] = tmpPerCat[i]/(1- (*pLforMissingDataPerCat)[i]);
@@ -91,9 +132,21 @@ doubleRep likelihoodComputation::getLofPos(const int pos,
 					  const stochasticProcess& sp,
 					  unObservableData *unObservableData_p)
 {
+	const seqContainerTreeMap sctm(sc,et);
+	return getLofPos(pos,et,sc,pi,sp,sctm,unObservableData_p);
+}
+
+doubleRep likelihoodComputation::getLofPos(const int pos,
+					  const tree& et,
+					  const sequenceContainer& sc,
+					  const computePijHom& pi,
+					  const stochasticProcess& sp,
+					  const seqContainerTreeMap& sctm,
+					  unObservableData *unObservableData_p)
+{
 	computeUpAlg cup;
-	suffStatGlobalHomPos ssc;
-	cup.fillComputeUp(et,sc,pos,pi,ssc);
+	static thread_local suffStatGlobalHomPos ssc; // reused to avoid reallocating it for every position
+	cup.fillComputeUp(et,sc,pos,pi,ssc,sctm);
 
 	doubleRep tmp = 0.0;
 	for (int let = 0; let < sp.alphabetSize(); ++let) {

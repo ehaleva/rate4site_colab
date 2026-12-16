@@ -578,7 +578,7 @@ libphylo_adir = $(includedir)/libphylo
 lib_LIBRARIES = libphylo.a libphylo_doublerep.a
 
 # AM_CPPFLAGS = -O3 -Wno-deprecated
-AM_CXXFLAGS = -O3 -Wno-deprecated -I$(top_srcdir)/src 
+AM_CXXFLAGS = -O3 -Wno-deprecated -fopenmp -I$(top_srcdir)/src 
 libphylo_a_HEADERS = \
     replacementMatrixSource/mitochondriaAscidian.code \
     replacementMatrixSource/mitochondriaProtozoan.code \

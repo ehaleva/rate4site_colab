@@ -11,6 +11,7 @@
 #include "multipleStochasticProcess.h"
 #include "gammaDistribution.h"
 #include "distribution.h"
+#include "seqContainerTreeMap.h"
 
 
 namespace likelihoodComputation {
@@ -33,6 +34,30 @@ namespace likelihoodComputation {
 		const sequenceContainer& sc,		// are the same for all
 		const computePijHom& pi,			// positions.
 		const stochasticProcess& sp,
+		unObservableData *unObservableData_p=NULL);
+// LperCat[cat][pos] = getLofPos(pos,et,sc,pi[cat],sp) for all positions and categories, computed in parallel.
+// catPosLog[pos*categories+cat] receives the LOG output of each computation (usually empty).
+	void fillLofPosPerCat(const tree& et,
+		const sequenceContainer& sc,
+		const computePijGam& pi,
+		const stochasticProcess& sp,
+		const seqContainerTreeMap& sctm,
+		VVdoubleRep& LperCat,
+		vector<string>& catPosLog);
+// same as (1.1) and (1.1.1), with the leaf-to-sequence map built once by the caller
+	doubleRep getLofPos(const int pos,
+		const tree& et,
+		const sequenceContainer& sc,
+		const computePijGam& pi,
+		const stochasticProcess& sp,
+		const seqContainerTreeMap& sctm,
+		unObservableData *unObservableData_p=NULL);
+	doubleRep getLofPos(const int pos,
+		const tree& et,
+		const sequenceContainer& sc,
+		const computePijHom& pi,
+		const stochasticProcess& sp,
+		const seqContainerTreeMap& sctm,
 		unObservableData *unObservableData_p=NULL);
 
 //r4s_Proportional

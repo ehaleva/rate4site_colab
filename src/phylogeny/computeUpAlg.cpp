@@ -13,11 +13,15 @@ void computeUpAlg::fillComputeUp(const tree& et,
 								 const sequenceContainer & sc,
 								 const computePijGam& pi,
 								 suffStatGlobalGam& ssc) {
-	computeUpAlg cupAlg;
 	ssc.allocatePlace(sc.seqLen(),pi.categories(),et.getNodesNum(),pi.alphabetSize());
-	for (int pos = 0; pos < sc.seqLen(); ++pos) {
-		for (int categor = 0; categor < pi.categories(); ++categor) {
-			cupAlg.fillComputeUp(et,sc,pos,pi[categor],ssc[pos][categor]);
+	const seqContainerTreeMap sctm(sc,et);
+	const int numOfCategories = pi.categories();
+	const int seqLen = sc.seqLen();
+#pragma omp parallel for schedule(dynamic) collapse(2)
+	for (int pos = 0; pos < seqLen; ++pos) {
+		for (int categor = 0; categor < numOfCategories; ++categor) {
+			computeUpAlg cupAlg;
+			cupAlg.fillComputeUp(et,sc,pos,pi[categor],ssc[pos][categor],sctm);
 		}
 	}
 }
@@ -27,32 +31,63 @@ void computeUpAlg::fillComputeUp(const tree& et,
 								 const int pos,
 								 const computePijHom& pi,
 								 suffStatGlobalHomPos& ssc) {
+	const seqContainerTreeMap sctm(sc,et);
+	fillComputeUp(et,sc,pos,pi,ssc,sctm);
+}
 
-	seqContainerTreeMap sctm(sc,et);
-
-	ssc.allocatePlace(et.getNodesNum(),pi.alphabetSize());
+void computeUpAlg::fillComputeUp(const tree& et,
+								 const sequenceContainer& sc,
+								 const int pos,
+								 const computePijHom& pi,
+								 suffStatGlobalHomPos& ssc,
+								 const seqContainerTreeMap& sctm) {
+	const int alphabetSize = pi.alphabetSize();
+	const alphabet* alph = sc.getAlphabet();
+	ssc.allocatePlace(et.getNodesNum(),alphabetSize);
 	treeIterDownTopConst tIt(et);
 	for (tree::nodeP mynode = tIt.first(); mynode != tIt.end(); mynode = tIt.next()) {
+		doubleRep* nodeProbs = ssc.data(mynode->id());
 		int letter;
 		if (mynode->isLeaf()) {
-			for(letter=0; letter<pi.alphabetSize();letter++) {
-				const int seqID = sctm.seqIdOfNodeI(mynode->id());
-				doubleRep val = sc.getAlphabet()->relations(sc[seqID][pos],letter);
-				ssc.set(mynode->id(),letter,val);
+			const int charInSeq = sc[sctm.seqIdOfNodeI(mynode->id())][pos];
+			for(letter=0; letter<alphabetSize;letter++) {
+				nodeProbs[letter] = alph->relations(charInSeq,letter);
 			}
 		}
 		else {
-			for(letter=0; letter<pi.alphabetSize();letter++) {
-				doubleRep total_prob=1.0;
-				for(int i=0; i < mynode->getNumberOfSons();++i){				
-					doubleRep prob=0.0;
-					for(int letInSon=0; letInSon<pi.alphabetSize();letInSon++) {
-						prob += ssc.get(mynode->getSon(i)->id(), letInSon)*
-							pi.getPij(mynode->getSon(i)->id(),letter,letInSon);
+			for(letter=0; letter<alphabetSize;letter++) nodeProbs[letter] = 1.0;
+			for(int i=0; i < mynode->getNumberOfSons();++i){
+				const int sonId = mynode->getSon(i)->id();
+				const doubleRep* sonProbs = ssc.data(sonId);
+				const VVdouble& pij = pi._V[sonId]._V;
+				// four letters at a time: independent sums run in parallel in the CPU,
+				// while each sum keeps its original order (results are unchanged).
+				for(letter=0; letter+4<=alphabetSize;letter+=4) {
+					const MDOUBLE* r0 = &pij[letter][0];
+					const MDOUBLE* r1 = &pij[letter+1][0];
+					const MDOUBLE* r2 = &pij[letter+2][0];
+					const MDOUBLE* r3 = &pij[letter+3][0];
+					doubleRep p0=0.0, p1=0.0, p2=0.0, p3=0.0;
+					for(int letInSon=0; letInSon<alphabetSize;letInSon++) {
+						const doubleRep s = sonProbs[letInSon];
+						p0 += s*r0[letInSon];
+						p1 += s*r1[letInSon];
+						p2 += s*r2[letInSon];
+						p3 += s*r3[letInSon];
 					}
-				total_prob*=prob;
+					nodeProbs[letter]*=p0;
+					nodeProbs[letter+1]*=p1;
+					nodeProbs[letter+2]*=p2;
+					nodeProbs[letter+3]*=p3;
 				}
-				ssc.set(mynode->id(),letter,total_prob);
+				for(; letter<alphabetSize;letter++) {
+					const MDOUBLE* pijRow = &pij[letter][0];
+					doubleRep prob=0.0;
+					for(int letInSon=0; letInSon<alphabetSize;letInSon++) {
+						prob += sonProbs[letInSon]*pijRow[letInSon];
+					}
+					nodeProbs[letter]*=prob;
+				}
 			}
 		}
 	}

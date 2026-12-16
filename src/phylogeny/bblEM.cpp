@@ -3,6 +3,7 @@
 #include "likelihoodComputation.h"
 using namespace likelihoodComputation;
 #include "computeUpAlg.h"
+#include "seqContainerTreeMap.h"
 #include "computeDownAlg.h"
 #include "computeCounts.h"
 #include "treeIt.h"
@@ -151,10 +152,14 @@ void bblEM::optimizeBranches(const MDOUBLE tollForPairwiseDist){
 *********************************************************************************************/
 void bblEM::computeUp(){
 	_pij.fillPij(_et,_sp,0); // 0 is becaues we compute Pij(t) and not its derivations...
-	computeUpAlg cupAlg;
-	for (int pos=0; pos < _sc.seqLen(); ++pos) {
-        for (int categor = 0; categor < _sp.categories(); ++categor) {
-			cupAlg.fillComputeUp(_et,_sc,pos,_pij[categor],_cup[pos][categor]);
+	const seqContainerTreeMap sctm(_sc,_et);
+	const int seqLen = _sc.seqLen();
+	const int numOfCategories = _sp.categories();
+#pragma omp parallel for schedule(dynamic) collapse(2)
+	for (int pos=0; pos < seqLen; ++pos) {
+        for (int categor = 0; categor < numOfCategories; ++categor) {
+			computeUpAlg cupAlg;
+			cupAlg.fillComputeUp(_et,_sc,pos,_pij[categor],_cup[pos][categor],sctm);
 		}
 	}
  }
