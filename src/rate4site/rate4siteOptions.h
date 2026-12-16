@@ -71,6 +71,7 @@ public:
 	double userInputAlpha;
 	double userInputBeta;
     double userInputTrTv;
+	int numberOfThreads; //w, 0 = OpenMP default (OMP_NUM_THREADS or all cores)
 private:
 	ostream* outPtr;
 	ofstream out_f;

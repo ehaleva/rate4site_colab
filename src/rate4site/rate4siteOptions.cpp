@@ -30,7 +30,8 @@ numberOfDiscreteCategories(16),
 inferenceCatNum(16),
 userInputAlpha(0),
 userInputBeta(0),
-userInputTrTv(0)
+userInputTrTv(0),
+numberOfThreads(0)
 {
 
 
@@ -44,9 +45,9 @@ userInputTrTv(0)
 
 	while (c >= 0) {
 #ifdef WIN32
-		c = getopt_long(argc, argv,"A:a:b:B:c:C:d:D:e:E:f:F:g:G:Hh?i:I:j:J:k:K:l:L:m:M:n:N:O:o:p:P:r:R:s:S:T:t:u:U:v:V:x:X:y:Y:z:Z:",NULL,&option_index);
+		c = getopt_long(argc, argv,"A:a:b:B:c:C:d:D:e:E:f:F:g:G:Hh?i:I:j:J:k:K:l:L:m:M:n:N:O:o:p:P:r:R:s:S:T:t:u:U:v:V:w:W:x:X:y:Y:z:Z:",NULL,&option_index);
 #else
-		c = getopt(argc, argv,"A:a:b:B:c:C:d:D:e:E:f:F:g:G:Hh?i:I:j:J:k:K:l:L:m:M:n:N:O:o:p:P:r:R:s:S:T:t:u:U:v:V:x:X:y:Y:z:Z:");
+		c = getopt(argc, argv,"A:a:b:B:c:C:d:D:e:E:f:F:g:G:Hh?i:I:j:J:k:K:l:L:m:M:n:N:O:o:p:P:r:R:s:S:T:t:u:U:v:V:w:W:x:X:y:Y:z:Z:");
 #endif
 		switch (c) {
 
@@ -105,6 +106,9 @@ userInputTrTv(0)
 				cout <<"|----------------------------------------------|"<<endl;
 				cout <<"|-a		reference sequence                     |"<<endl;
 				cout <<"|default: first sequence in the alignment      |"<<endl;
+				cout <<"|----------------------------------------------|"<<endl;
+				cout <<"|-w    number of threads                       |"<<endl;
+				cout <<"|default: OMP_NUM_THREADS, or all cores        |"<<endl;
 				cout <<"|----------------------------------------------|"<<endl;
 				cout <<"|-h or -? or -H     help                       |"<<endl;
 				cout <<"|capital and no captial letters are ok         |"<<endl;
@@ -168,6 +172,10 @@ userInputTrTv(0)
 			case 't':case 'T': treefile=optarg; break;
 			case 'u':case 'U': treePositionFile=optarg; break;
 			case 'v':case 'V': logValue=atoi(optarg); break;
+			case 'w':case 'W': {
+				numberOfThreads=atoi(optarg);
+				if (numberOfThreads<1) errorMsg::reportError("the number of threads (-w) should be a positive integer");
+			} break;
 			case 'x':case 'X': treeOutFile=optarg; break;
 			case 'y':case 'Y': outFileNotNormalize=optarg; break;
 			case 'z':case 'Z': {

@@ -39,6 +39,9 @@
 #include <ctime>
 #include <stdio.h> 
 #include <string.h>
+#ifdef _OPENMP
+#include <omp.h>
+#endif
 //#ifdef unix	//for process id
 //#include <unistd.h>
 //#else
@@ -150,6 +153,14 @@ void rate4site::printProcessId()
 void rate4site::fillOptionsParameters(int argc, char* argv[]) {
 	_options = new rate4siteOptions(argc, argv);
 	_alphaConf = 0.5;
+	if (_options->numberOfThreads > 0) {
+#ifdef _OPENMP
+		omp_set_num_threads(_options->numberOfThreads);
+#else
+		if (_options->numberOfThreads > 1)
+			cerr<<"Warning: this build has no OpenMP support, -w is ignored and one thread is used"<<endl;
+#endif
+	}
 }
 
 void rate4site::printOptionParameters() {
@@ -184,6 +195,11 @@ void rate4site::printOptionParameters() {
 		case (rate4siteOptions::mlBBLUniform): cout<<"branch lengths optimization is ML using a homogenoues model"<<endl; break;
 		case (rate4siteOptions::mlAndAlphaBBL): cout<<"branch lengths optimization is ML using a gamma model"<<endl; break;
 	}
+#ifdef _OPENMP
+	cout<<"number of threads: "<<omp_get_max_threads()<<endl;
+#else
+	cout<<"number of threads: 1 (built without OpenMP)"<<endl;
+#endif
 	cout<<"\n -----------------------------------------------------------------"<<endl;
 }
 
