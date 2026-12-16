@@ -5,7 +5,9 @@ PROGS=rate4site rate4site_doublerep
 
 bin_PROGRAMS=$(PROGS)
 
-AM_CXXFLAGS = -fopenmp -I$(top_srcdir)/src/phylogeny/ 
+# -fopenmp only if $(CXX) accepts it (Apple clang does not); override with: make OPENMP_CXXFLAGS="..."
+OPENMP_CXXFLAGS = `$(CXX) -fopenmp -E -x c++ /dev/null >/dev/null 2>&1 && echo -fopenmp`
+AM_CXXFLAGS = $(OPENMP_CXXFLAGS) -I$(top_srcdir)/src/phylogeny/ 
 
 rate4site_doublerep_CPPFLAGS = -DDOUBLEREP  
 

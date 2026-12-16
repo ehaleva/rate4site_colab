@@ -5,7 +5,9 @@ libphylo_adir = $(includedir)/libphylo
 lib_LIBRARIES = libphylo.a libphylo_doublerep.a
 
 # AM_CPPFLAGS = -O3 -Wno-deprecated
-AM_CXXFLAGS =  -O3 -Wno-deprecated -fopenmp -I$(top_srcdir)/src 
+# -fopenmp only if $(CXX) accepts it (Apple clang does not); override with: make OPENMP_CXXFLAGS="..."
+OPENMP_CXXFLAGS = `$(CXX) -fopenmp -E -x c++ /dev/null >/dev/null 2>&1 && echo -fopenmp`
+AM_CXXFLAGS =  -O3 -Wno-deprecated $(OPENMP_CXXFLAGS) -I$(top_srcdir)/src 
 
 libphylo_a_HEADERS = \
     replacementMatrixSource/mitochondriaAscidian.code \
